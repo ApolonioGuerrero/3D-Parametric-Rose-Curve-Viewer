@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Parametric Rose Curves — Perspective &amp; Projections</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & WCAG 2.2 AA HIGH-CONTRAST ACADEMIC LIGHT THEME
+       ========================================================================= */
+    :root {
+      --bg-page: #F4F6F9;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #EEF2F6;
+      --border-color: #CBD5E1;
+      --border-strong: #94A3B8;
+      --text-ink: #111827;
+      --text-secondary: #374151;
+      --text-muted: #4B5563;
+      --navy-primary: #003366;
+      --navy-hover: #002244;
+      --green-action: #1B5E20;
+      --green-hover: #144718;
+      --crimson: #B91C1C;
+      --amber-dark: #92400E;
+      --purple-dark: #5B21B6;
+      --focus-ring: #005FCC;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 3px rgba(17, 24, 39, 0.06);
+      --shadow-md: 0 4px 14px rgba(17, 24, 39, 0.08);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-math: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Accessible Keyboard Focus Outlines */
+    button:focus-visible,
+    input:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       PAGE CONTAINER & SECTION LAYOUT
+       ========================================================================= */
+    .page-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .section-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    @media (max-width: 640px) {
+      .section-card {
+        padding: 16px;
+      }
+    }
+
+    /* =========================================================================
+       SECTION 1 — STATIC SNAPSHOT INQUIRY GRID (ZERO MOVEMENT)
+       ========================================================================= */
+    .inquiry-header {
+      text-align: center;
+      max-width: 860px;
+      margin: 0 auto 20px;
+    }
+
+    .inquiry-kicker {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--navy-primary);
+      background: #E6EFF8;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .inquiry-heading {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.3vw, 1.7rem);
+      font-weight: 800;
+      color: var(--text-ink);
+      line-height: 1.3;
+    }
+
+    .snapshot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .snapshot-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 480px) {
+      .snapshot-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .snapshot-card {
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .snapshot-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 26px;
+    }
+
+    .snapshot-label {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--text-ink);
+    }
+
+    .group-badge {
+      display: none;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #FFFFFF;
+      white-space: nowrap;
+    }
+
+    .reveal-active .group-badge {
+      display: inline-block;
+    }
+
+    /* High-contrast accessible badge colors (>= 4.5:1 with white text) */
+    .badge-c1 { background-color: #003366; }
+    .badge-c2 { background-color: #1B5E20; }
+    .badge-c3 { background-color: #7C2D12; }
+
+    .snapshot-canvas-wrap {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .snapshot-canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .reveal-bar {
+      display: flex;
+      justify-content: center;
+    }
+
+    .btn-subtle {
+      appearance: none;
+      background: var(--bg-subtle);
+      color: var(--text-ink);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 9px 18px;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-subtle:hover {
+      background: #E2E8F0;
+    }
+
+    .btn-subtle[aria-pressed="true"] {
+      background: var(--navy-primary);
+      border-color: var(--navy-primary);
+      color: #FFFFFF;
+    }
+
+    /* =========================================================================
+       SECTION 2 — EXPLORATION INSTRUCTIONS CALLOUT
+       ========================================================================= */
+    .instructions-card {
+      background: #FFFFFF;
+      border: 2px solid var(--navy-primary);
+      border-left-width: 8px;
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .instructions-card h2 {
+      margin: 0 0 12px 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--navy-primary);
+    }
+
+    .instructions-list {
+      margin: 0;
+      padding-left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--text-ink);
+      font-size: 0.95rem;
+    }
+
+    .instructions-list li strong {
+      color: var(--navy-primary);
+    }
+
+    /* =========================================================================
+       SECTION 3 — FULL INTERACTIVE 3D VIEWER
+       ========================================================================= */
+    .viewer-header {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .curve-selector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .viewer-title {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--navy-primary);
+    }
+
+    .curve-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .curve-tab-btn {
+      appearance: none;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-ink);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 700;
+      padding: 9px 15px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+    }
+
+    .curve-tab-btn:hover {
+      background: #E2E8F0;
+    }
+
+    .curve-tab-btn[aria-selected="true"] {
+      background: var(--navy-primary);
+      border-color: var(--navy-primary);
+      color: #FFFFFF;
+    }
+
+    .equation-banner {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      font-family: var(--font-math);
+      font-size: 1.02rem;
+      color: var(--text-ink);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .equation-domain {
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--navy-primary);
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .math-var {
+      font-style: italic;
+    }
+
+    /* Main Interactive Grid: 3D Stage (left) + Synchronized 2D Sidebar (right) */
+    .interactive-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .interactive-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Toolbar */
+    .controls-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-bottom: none;
+      border-radius: var(--radius-md) var(--radius-md) 0 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-ink);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background: #E2E8F0;
+    }
+
+    .btn[aria-pressed="true"] {
+      background: var(--navy-primary);
+      border-color: var(--navy-primary);
+      color: #FFFFFF;
+    }
+
+    /* Prominent Forest Green Auto-Tour Button */
+    .btn-tour {
+      background: var(--green-action);
+      border-color: var(--green-action);
+      color: #FFFFFF;
+      padding: 8px 15px;
+      font-size: 0.86rem;
+    }
+
+    .btn-tour:hover {
+      background: var(--green-hover);
+      border-color: var(--green-hover);
+    }
+
+    .btn-tour[aria-pressed="true"] {
+      background: var(--green-hover);
+      border-color: var(--green-hover);
+      color: #FFFFFF;
+    }
+
+    .tour-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      display: none;
+    }
+
+    .btn-tour[aria-pressed="true"] .tour-dot {
+      display: inline-block;
+      animation: pulse-dot 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    /* Secondary Particle Controls Bar */
+    .particle-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-top: none;
+      border-radius: 0 0 var(--radius-md) var(--radius-md);
+      font-size: 0.84rem;
+    }
+
+    .speed-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--text-ink);
+    }
+
+    .speed-control input[type="range"] {
+      width: 110px;
+      accent-color: var(--navy-primary);
+      cursor: pointer;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text-ink);
+      cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--navy-primary);
+      cursor: pointer;
+    }
+
+    /* 3D Canvas Stage */
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      height: 520px;
+      background: #FFFFFF;
+      border-left: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .stage-wrapper:active {
+      cursor: grabbing;
+    }
+
+    @media (max-width: 640px) {
+      .stage-wrapper {
+        height: 360px;
+      }
+    }
+
+    #main3DCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .status-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid var(--navy-primary);
+      color: var(--navy-primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      pointer-events: none;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .orbit-hint {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      pointer-events: none;
+    }
+
+    /* Synchronized 2D Mini-Projection Sidebar */
+    .sidebar-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar-heading {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--navy-primary);
+    }
+
+    .mini-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    @media (max-width: 1024px) {
+      .mini-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .mini-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .mini-card {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: var(--bg-surface);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mini-card:hover {
+      border-color: var(--navy-primary);
+    }
+
+    .mini-card[aria-pressed="true"] {
+      border-color: var(--navy-primary);
+      background: #EEF4FA;
+    }
+
+    .mini-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-ink);
+    }
+
+    .mini-card-shape {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .mini-canvas-box {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 155px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .mini-canvas-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .geo-notes-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+    }
+
+    .geo-notes-card h3 {
+      margin: 0 0 6px 0;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--navy-primary);
+    }
+
+    .geo-notes-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <!-- =====================================================================
+         SECTION 1 — TOP STATIC SNAPSHOT INQUIRY GRID (ZERO MOVEMENT)
+         ===================================================================== -->
+    <section class="section-card" aria-labelledby="inquiry-heading">
+      <div class="inquiry-header">
+        <span class="inquiry-kicker">Visual Perspective Challenge</span>
+        <h1 class="inquiry-heading" id="inquiry-heading">
+          Are any of these graphs related or describing the same object, or are all of them describing different objects?
+        </h1>
+      </div>
+
+      <div class="snapshot-grid" id="snapshotGrid" aria-label="Nine static 2D orthogonal projection graphs">
+        <!-- 9 static cards generated cleanly by JS in fixed shuffled order -->
+      </div>
+
+      <div class="reveal-bar">
+        <button class="btn-subtle" id="btnReveal" aria-pressed="false">
+          Reveal Curve Groupings
+        </button>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2 — EXPLORATION INSTRUCTIONS CALLOUT
+         ===================================================================== -->
+    <section class="instructions-card" aria-labelledby="instructions-heading">
+      <h2 id="instructions-heading">How to Explore the Interactive 3D Canvas</h2>
+      <ol class="instructions-list">
+        <li>
+          <strong>Select one of the three curves</strong> (Curve 1, Curve 2, or Curve 3) using the curve selector buttons at the top of the interactive viewer below.
+        </li>
+        <li>
+          <strong>Click the "Auto-Tour" button</strong> to launch the movement portion of this canvas — watch the 3D camera rotate smoothly through the 3D oblique view and snap into the Top (XY) and Side (YZ and XZ) views to see which of the 9 static graphs above belong to the same 3D object.
+        </li>
+        <li>
+          <strong>Explore on your own:</strong> Drag the 3D canvas to orbit freely, scroll to zoom, toggle the moving tracer particle, or click any of the three synchronized 2D projection cards on the right to snap straight to that plane.
+        </li>
+      </ol>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3 — FULL INTERACTIVE 3D PARAMETRIC ROSE CURVE VIEWER
+         ===================================================================== -->
+    <section class="section-card" aria-labelledby="viewer-heading">
+      <div class="viewer-header">
+        <div class="curve-selector-bar">
+          <h2 class="viewer-title" id="viewer-heading">Interactive 3D Parametric Rose Curve Viewer</h2>
+          <div class="curve-tabs" role="tablist" aria-label="Select 3D Rose Curve">
+            <button class="curve-tab-btn" role="tab" aria-selected="true" data-curve="0">
+              Curve 1: 6-Petal Rose
+            </button>
+            <button class="curve-tab-btn" role="tab" aria-selected="false" data-curve="1">
+              Curve 2: 4-Petal Rose
+            </button>
+            <button class="curve-tab-btn" role="tab" aria-selected="false" data-curve="2">
+              Curve 3: 5-Petal Rose
+            </button>
+          </div>
+        </div>
+        <div class="equation-banner" id="equationBanner" aria-live="polite"></div>
+      </div>
+
+      <div class="interactive-grid">
+        <!-- LEFT: 3D STAGE & CONTROLS -->
+        <div>
+          <div class="controls-toolbar">
+            <div class="toolbar-group">
+              <button class="btn btn-tour" id="btnAutoTour" aria-pressed="false">
+                <span class="tour-dot" aria-hidden="true"></span>
+                <span id="tourBtnText">▶ Auto-Tour</span>
+              </button>
+            </div>
+            <div class="toolbar-group" role="group" aria-label="Direct 3D View Snaps">
+              <button class="btn" data-view="oblique" aria-pressed="true">3D Oblique</button>
+              <button class="btn" data-view="xy" aria-pressed="false">XY (Top)</button>
+              <button class="btn" data-view="yz" aria-pressed="false">YZ (Side)</button>
+              <button class="btn" data-view="xz" aria-pressed="false">XZ (Side)</button>
+            </div>
+          </div>
+
+          <div class="stage-wrapper" id="stageWrapper" tabindex="0" aria-label="Interactive 3D canvas. Drag to orbit, scroll to zoom.">
+            <canvas id="main3DCanvas"></canvas>
+            <div class="status-badge" id="statusBadge">Viewing: 3D Oblique</div>
+            <div class="orbit-hint">Drag to orbit · Scroll to zoom</div>
+          </div>
+
+          <div class="particle-bar">
+            <div class="toolbar-group">
+              <button class="btn" id="btnParticle" aria-pressed="true">⏸ Pause Particle</button>
+              <label class="speed-control">
+                <span>Speed</span>
+                <input type="range" id="speedSlider" min="0.2" max="2.5" step="0.1" value="1.0" aria-label="Particle speed" />
+                <span id="speedReadout">1.0×</span>
+              </label>
+            </div>
+            <div class="toolbar-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkAxesGrid" checked />
+                <span>Show Axes &amp; Grid</span>
+              </label>
+              <button class="btn" id="btnResetView">Reset View</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: SYNCHRONIZED 2D MINI-PROJECTION SIDEBAR -->
+        <aside class="sidebar-panel" aria-label="Synchronized 2D Orthogonal Projections">
+          <h3 class="sidebar-heading">Synchronized 2D Projections</h3>
+          <div class="mini-grid">
+            <button class="mini-card" data-view="xy" aria-pressed="false">
+              <div class="mini-card-header">
+                <span>XY Plane (Top View)</span>
+                <span class="mini-card-shape" id="miniLabelXY">6-Petal Rose</span>
+              </div>
+              <div class="mini-canvas-box">
+                <canvas id="miniCanvasXY"></canvas>
+              </div>
+            </button>
+
+            <button class="mini-card" data-view="yz" aria-pressed="false">
+              <div class="mini-card-header">
+                <span>YZ Plane (Side View)</span>
+                <span class="mini-card-shape" id="miniLabelYZ">Butterfly</span>
+              </div>
+              <div class="mini-canvas-box">
+                <canvas id="miniCanvasYZ"></canvas>
+              </div>
+            </button>
+
+            <button class="mini-card" data-view="xz" aria-pressed="false">
+              <div class="mini-card-header">
+                <span>XZ Plane (Side View)</span>
+                <span class="mini-card-shape" id="miniLabelXZ">Stacked Figure-8</span>
+              </div>
+              <div class="mini-canvas-box">
+                <canvas id="miniCanvasXZ"></canvas>
+              </div>
+            </button>
+          </div>
+
+          <div class="geo-notes-card" id="geoNotesCard"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         1. EXACT 3D PARAMETRIC CURVE DEFINITIONS
+         ======================================================================= */
+      const CURVES = [
+        {
+          id: 0,
+          shortName: "Curve 1",
+          title: "Curve 1: 6-Petal Rose",
+          badgeClass: "badge-c1",
+          tMax: 4 * Math.PI,
+          samples: 1440,
+          eval: (t) => {
+            const r = 4 * Math.cos(1.5 * t);
+            return { x: r * Math.cos(t), y: r * Math.sin(t), z: 4 * Math.sin(t) };
+          },
+          equationHTML: `
+            <span><strong>r</strong>(<span class="math-var">t</span>) = ( 4 cos(1.5<span class="math-var">t</span>) cos(<span class="math-var">t</span>), &nbsp;4 cos(1.5<span class="math-var">t</span>) sin(<span class="math-var">t</span>), &nbsp;4 sin(<span class="math-var">t</span>) )</span>
+            <span class="equation-domain">0 ≤ t ≤ 4π</span>
+          `,
+          shapes: {
+            xy: "6-Petal Rose",
+            yz: "Winged Butterfly",
+            xz: "Stacked Figure-8"
+          },
+          notes: [
+            "<strong>XY (Top):</strong> Overlapping 6-petal polar rose <em>r</em> = 4 cos(1.5θ).",
+            "<strong>YZ (Side):</strong> Symmetric winged butterfly spanning [−3.63, 3.63] × [−4, 4].",
+            "<strong>XZ (Side):</strong> Stacked figure-eight crossing (±4, 0) with small end loops."
+          ]
+        },
+        {
+          id: 1,
+          shortName: "Curve 2",
+          title: "Curve 2: 4-Petal Rose",
+          badgeClass: "badge-c2",
+          tMax: 2 * Math.PI,
+          samples: 1440,
+          eval: (t) => {
+            const r = 4 * Math.sin(2 * t);
+            return { x: r * Math.cos(t), y: r * Math.sin(t), z: 4 * Math.cos(t) };
+          },
+          equationHTML: `
+            <span><strong>r</strong>(<span class="math-var">t</span>) = ( 4 sin(2<span class="math-var">t</span>) cos(<span class="math-var">t</span>), &nbsp;4 sin(2<span class="math-var">t</span>) sin(<span class="math-var">t</span>), &nbsp;4 cos(<span class="math-var">t</span>) )</span>
+            <span class="equation-domain">0 ≤ t ≤ 2π</span>
+          `,
+          shapes: {
+            xy: "4-Petal Rose",
+            yz: "Cubic S-Curve",
+            xz: "Hourglass"
+          },
+          notes: [
+            "<strong>XY (Top):</strong> Classic 4-petal rose <em>r</em> = 4 sin(2θ) along the 45° diagonals.",
+            "<strong>YZ (Side):</strong> Collapses 2-to-1 onto a single cubic S-curve <em>y</em> = 2<em>z</em> − <em>z</em>³/8.",
+            "<strong>XZ (Side):</strong> Symmetric hourglass tangent to the vertical z-axis at the origin."
+          ]
+        },
+        {
+          id: 2,
+          shortName: "Curve 3",
+          title: "Curve 3: 5-Petal Rose",
+          badgeClass: "badge-c3",
+          tMax: 2 * Math.PI,
+          samples: 1440,
+          eval: (t) => {
+            const r = 4 * Math.sin(5 * t);
+            return { x: r * Math.cos(t), y: r * Math.sin(t), z: 4 * Math.sin(t) };
+          },
+          equationHTML: `
+            <span><strong>r</strong>(<span class="math-var">t</span>) = ( 4 sin(5<span class="math-var">t</span>) cos(<span class="math-var">t</span>), &nbsp;4 sin(5<span class="math-var">t</span>) sin(<span class="math-var">t</span>), &nbsp;4 sin(<span class="math-var">t</span>) )</span>
+            <span class="equation-domain">0 ≤ t ≤ 2π</span>
+          `,
+          shapes: {
+            xy: "5-Petal Rose",
+            yz: "Symmetric Wave",
+            xz: "Multi-Lobed Braid"
+          },
+          notes: [
+            "<strong>XY (Top):</strong> 5-petal rose <em>r</em> = 4 sin(5θ) with one petal pointing straight up.",
+            "<strong>YZ (Side):</strong> Collapses 2-to-1 onto a symmetric growing wave sweeping to (+4, ±4).",
+            "<strong>XZ (Side):</strong> Multi-lobed horizontal braid with wide central lobes and tiny tip loops."
+          ]
+        }
+      ];
+
+      // Pre-sample all 3 curves once for fast rendering
+      const CURVE_SAMPLES = CURVES.map((curve) => {
+        const pts = [];
+        for (let i = 0; i <= curve.samples; i++) {
+          pts.push(curve.eval((i / curve.samples) * curve.tMax));
+        }
+        return pts;
+      });
+
+      /* =======================================================================
+         2. SECTION 1: FIXED SHUFFLED 3x3 STATIC SNAPSHOT GRID (ZERO MOVEMENT)
+         ======================================================================= */
+      // No two views of the same curve share a row:
+      // Row 1: C3-YZ, C1-XY, C2-XZ
+      // Row 2: C2-YZ, C3-XZ, C1-YZ
+      // Row 3: C1-XZ, C2-XY, C3-XY
+      const STATIC_SNAPSHOTS = [
+        { curveIdx: 2, plane: "yz" },
+        { curveIdx: 0, plane: "xy" },
+        { curveIdx: 1, plane: "xz" },
+        { curveIdx: 1, plane: "yz" },
+        { curveIdx: 2, plane: "xz" },
+        { curveIdx: 0, plane: "yz" },
+        { curveIdx: 0, plane: "xz" },
+        { curveIdx: 1, plane: "xy" },
+        { curveIdx: 2, plane: "xy" }
+      ];
+
+      function mapPointToPlane(pt, plane) {
+        if (plane === "xy") return { u: pt.x, v: pt.y };
+        if (plane === "yz") return { u: pt.y, v: pt.z };
+        return { u: pt.x, v: pt.z }; // xz
+      }
+
+      function sizeHiDPICanvas(canvas) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width * dpr));
+        const h = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        return { width: rect.width, height: rect.height, dpr };
+      }
+
+      function drawStatic2DSnapshot(canvas, curveIdx, plane) {
+        const { width, height, dpr } = sizeHiDPICanvas(canvas);
+        const ctx = canvas.getContext("2d");
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, width, height);
+
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const scale = Math.min(width, height) / 9.8;
+
+        // Dashed gridlines at -4, -2, 2, 4
+        ctx.save();
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        for (const v of [-4, -2, 2, 4]) {
+          const px = cx + v * scale;
+          const py = cy - v * scale;
+          ctx.moveTo(px, cy - 4.35 * scale);
+          ctx.lineTo(px, cy + 4.35 * scale);
+          ctx.moveTo(cx - 4.35 * scale, py);
+          ctx.lineTo(cx + 4.35 * scale, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Coordinate axes (-4.4 to +4.4)
+        ctx.strokeStyle = "#374151";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - 4.4 * scale, cy);
+        ctx.lineTo(cx + 4.4 * scale, cy);
+        ctx.moveTo(cx, cy + 4.4 * scale);
+        ctx.lineTo(cx, cy - 4.4 * scale);
+        ctx.stroke();
+
+        // Ticks & numeric labels at -4, -2, 2, 4
+        ctx.fillStyle = "#374151";
+        ctx.font = "600 10px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (const v of [-4, -2, 2, 4]) {
+          const px = cx + v * scale;
+          ctx.beginPath();
+          ctx.moveTo(px, cy - 3);
+          ctx.lineTo(px, cy + 3);
+          ctx.stroke();
+          ctx.fillText(String(v), px, cy + 5);
+        }
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (const v of [-4, -2, 2, 4]) {
+          const py = cy - v * scale;
+          ctx.beginPath();
+          ctx.moveTo(cx - 3, py);
+          ctx.lineTo(cx + 3, py);
+          ctx.stroke();
+          ctx.fillText(String(v), cx - 6, py);
+        }
+
+        // Crisp dark navy #003366 static curve stroke
+        const pts = CURVE_SAMPLES[curveIdx];
+        ctx.strokeStyle = "#003366";
+        ctx.lineWidth = 2.0;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const { u, v } = mapPointToPlane(pts[i], plane);
+          const sx = cx + u * scale;
+          const sy = cy - v * scale;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      const staticCanvases = [];
+      function buildStaticGrid() {
+        const grid = document.getElementById("snapshotGrid");
+        grid.innerHTML = "";
+        staticCanvases.length = 0;
+
+        STATIC_SNAPSHOTS.forEach((item, idx) => {
+          const curve = CURVES[item.curveIdx];
+          const card = document.createElement("div");
+          card.className = "snapshot-card";
+
+          const top = document.createElement("div");
+          top.className = "snapshot-card-top";
+
+          const label = document.createElement("span");
+          label.className = "snapshot-label";
+          label.textContent = `Graph ${idx + 1}`;
+
+          const badge = document.createElement("span");
+          badge.className = `group-badge ${curve.badgeClass}`;
+          badge.textContent = `${curve.shortName} · ${item.plane.toUpperCase()}`;
+
+          top.appendChild(label);
+          top.appendChild(badge);
+
+          const wrap = document.createElement("div");
+          wrap.className = "snapshot-canvas-wrap";
+
+          const canvas = document.createElement("canvas");
+          canvas.setAttribute("aria-label", `Static 2D projection Graph ${idx + 1}`);
+          wrap.appendChild(canvas);
+
+          card.appendChild(top);
+          card.appendChild(wrap);
+          grid.appendChild(card);
+
+          staticCanvases.push({ canvas, curveIdx: item.curveIdx, plane: item.plane });
+        });
+      }
+
+      function renderAllStaticSnapshots() {
+        for (const item of staticCanvases) {
+          drawStatic2DSnapshot(item.canvas, item.curveIdx, item.plane);
+        }
+      }
+
+      /* =======================================================================
+         3. QUATERNION & ORTHOGRAPHIC 3D CAMERA MATH
+         ======================================================================= */
+      const Q = {
+        normalize(q) {
+          const len = Math.hypot(q.w, q.x, q.y, q.z) || 1;
+          return { w: q.w / len, x: q.x / len, y: q.y / len, z: q.z / len };
+        },
+        multiply(a, b) {
+          return {
+            w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+            x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+            y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+          };
+        },
+        fromAxisAngle(ax, ay, az, angle) {
+          const half = angle * 0.5;
+          const s = Math.sin(half);
+          const len = Math.hypot(ax, ay, az) || 1;
+          return { w: Math.cos(half), x: (ax / len) * s, y: (ay / len) * s, z: (az / len) * s };
+        },
+        fromBasis(r, u, f) {
+          const m00 = r[0], m01 = r[1], m02 = r[2];
+          const m10 = u[0], m11 = u[1], m12 = u[2];
+          const m20 = f[0], m21 = f[1], m22 = f[2];
+          const trace = m00 + m11 + m22;
+          let w, x, y, z;
+          if (trace > 0) {
+            const s = 0.5 / Math.sqrt(trace + 1.0);
+            w = 0.25 / s;
+            x = (m21 - m12) * s;
+            y = (m02 - m20) * s;
+            z = (m10 - m01) * s;
+          } else if (m00 > m11 && m00 > m22) {
+            const s = 2.0 * Math.sqrt(1.0 + m00 - m11 - m22);
+            w = (m21 - m12) / s;
+            x = 0.25 * s;
+            y = (m01 + m10) / s;
+            z = (m02 + m20) / s;
+          } else if (m11 > m22) {
+            const s = 2.0 * Math.sqrt(1.0 + m11 - m00 - m22);
+            w = (m02 - m20) / s;
+            x = (m01 + m10) / s;
+            y = 0.25 * s;
+            z = (m12 + m21) / s;
+          } else {
+            const s = 2.0 * Math.sqrt(1.0 + m22 - m00 - m11);
+            w = (m10 - m01) / s;
+            x = (m02 + m20) / s;
+            y = (m12 + m21) / s;
+            z = 0.25 * s;
+          }
+          return Q.normalize({ w, x, y, z });
+        },
+        slerp(a, b, t) {
+          let dot = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+          let b2 = { ...b };
+          if (dot < 0) {
+            dot = -dot;
+            b2 = { w: -b.w, x: -b.x, y: -b.y, z: -b.z };
+          }
+          if (dot > 0.9995) {
+            return Q.normalize({
+              w: a.w + t * (b2.w - a.w),
+              x: a.x + t * (b2.x - a.x),
+              y: a.y + t * (b2.y - a.y),
+              z: a.z + t * (b2.z - a.z)
+            });
+          }
+          const theta0 = Math.acos(Math.min(1, Math.max(-1, dot)));
+          const theta = theta0 * t;
+          const sinTheta = Math.sin(theta);
+          const sinTheta0 = Math.sin(theta0);
+          const s0 = Math.cos(theta) - (dot * sinTheta) / sinTheta0;
+          const s1 = sinTheta / sinTheta0;
+          return {
+            w: s0 * a.w + s1 * b2.w,
+            x: s0 * a.x + s1 * b2.x,
+            y: s0 * a.y + s1 * b2.y,
+            z: s0 * a.z + s1 * b2.z
+          };
+        },
+        toMatrix(q) {
+          const { w, x, y, z } = q;
+          const xx = x * x, yy = y * y, zz = z * z;
+          const xy = x * y, xz = x * z, yz = y * z;
+          const wx = w * x, wy = w * y, wz = w * z;
+          return [
+            1 - 2 * (yy + zz), 2 * (xy - wz),     2 * (xz + wy),
+            2 * (xy + wz),     1 - 2 * (xx + zz), 2 * (yz - wx),
+            2 * (xz - wy),     2 * (yz + wx),     1 - 2 * (xx + yy)
+          ];
+        }
+      };
+
+      function buildObliqueQ() {
+        const az = (38 * Math.PI) / 180;
+        const el = (24 * Math.PI) / 180;
+        const f = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+        let rx = -f[1], ry = f[0], rz = 0;
+        const rLen = Math.hypot(rx, ry, rz) || 1;
+        const r = [rx / rLen, ry / rLen, rz / rLen];
+        const u = [
+          f[1] * r[2] - f[2] * r[1],
+          f[2] * r[0] - f[0] * r[2],
+          f[0] * r[1] - f[1] * r[0]
+        ];
+        return Q.fromBasis(r, u, f);
+      }
+
+      const CAMERA_PRESETS = {
+        oblique: buildObliqueQ(),
+        xy: Q.fromBasis([1, 0, 0], [0, 1, 0], [0, 0, 1]),
+        yz: Q.fromBasis([0, 1, 0], [0, 0, 1], [1, 0, 0]),
+        xz: Q.fromBasis([1, 0, 0], [0, 0, 1], [0, -1, 0])
+      };
+
+      /* =======================================================================
+         4. INTERACTIVE VIEWER STATE
+         ======================================================================= */
+      const state = {
+        curveIdx: 0,
+        t: 0,
+        particlePlaying: true,
+        speed: 1.0,
+        showAxesGrid: true,
+
+        camQ: { ...CAMERA_PRESETS.oblique },
+        zoom: 1.0,
+        activeView: "oblique",
+        transition: null,
+
+        tourActive: false,
+        tourSequence: ["xy", "yz", "xz", "oblique"],
+        tourIndex: 0,
+        tourPauseUntil: 0,
+
+        dragging: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      /* =======================================================================
+         5. DOM ELEMENTS
+         ======================================================================= */
+      const mainCanvas = document.getElementById("main3DCanvas");
+      const mainCtx = mainCanvas.getContext("2d");
+      const stageWrapper = document.getElementById("stageWrapper");
+      const statusBadge = document.getElementById("statusBadge");
+      const equationBanner = document.getElementById("equationBanner");
+      const geoNotesCard = document.getElementById("geoNotesCard");
+      const btnAutoTour = document.getElementById("btnAutoTour");
+      const tourBtnText = document.getElementById("tourBtnText");
+      const btnParticle = document.getElementById("btnParticle");
+      const speedSlider = document.getElementById("speedSlider");
+      const speedReadout = document.getElementById("speedReadout");
+
+      const miniCanvases = {
+        xy: document.getElementById("miniCanvasXY"),
+        yz: document.getElementById("miniCanvasYZ"),
+        xz: document.getElementById("miniCanvasXZ")
+      };
+
+      /* =======================================================================
+         6. 3D ORTHOGRAPHIC RENDERER & SYNCHRONIZED 2D MINI-CANVASES
+         ======================================================================= */
+      function projectOrtho(pt, m, cx, cy, scale) {
+        const x = m[0] * pt.x + m[1] * pt.y + m[2] * pt.z;
+        const y = m[3] * pt.x + m[4] * pt.y + m[5] * pt.z;
+        const z = m[6] * pt.x + m[7] * pt.y + m[8] * pt.z;
+        return { sx: cx + x * scale, sy: cy - y * scale, cz: z };
+      }
+
+      function drawArrowHead(ctx, x1, y1, x2, y2, size, color) {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - size * Math.cos(angle - 0.42), y2 - size * Math.sin(angle - 0.42));
+        ctx.lineTo(x2 - size * Math.cos(angle + 0.42), y2 - size * Math.sin(angle + 0.42));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function computeParticleAndTangent(curve, t) {
+        const p = curve.eval(t);
+        const h = 1e-4;
+        const pPlus = curve.eval(t + h);
+        const pMinus = curve.eval(t - h);
+        const vx = (pPlus.x - pMinus.x) / (2 * h);
+        const vy = (pPlus.y - pMinus.y) / (2 * h);
+        const vz = (pPlus.z - pMinus.z) / (2 * h);
+        const len = Math.hypot(vx, vy, vz) || 1;
+        return { p, T: { x: vx / len, y: vy / len, z: vz / len } };
+      }
+
+      function renderMain3D() {
+        const { width, height, dpr } = sizeHiDPICanvas(mainCanvas);
+        const ctx = mainCtx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, width, height);
+
+        const m = Q.toMatrix(state.camQ);
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const scale = (Math.min(width, height) / 10.4) * state.zoom;
+
+        const isFlatSnap =
+          !state.transition &&
+          (state.activeView === "xy" || state.activeView === "yz" || state.activeView === "xz");
+
+        // 1. Subtle XY Reference Grid & 3D Axes
+        if (state.showAxesGrid) {
+          ctx.strokeStyle = "#E2E8F0";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (const v of [-4, -2, 2, 4]) {
+            let a, b, c, d;
+            if (state.activeView === "yz" && isFlatSnap) {
+              a = { x: 0, y: v, z: -4 }; b = { x: 0, y: v, z: 4 };
+              c = { x: 0, y: -4, z: v }; d = { x: 0, y: 4, z: v };
+            } else if (state.activeView === "xz" && isFlatSnap) {
+              a = { x: v, y: 0, z: -4 }; b = { x: v, y: 0, z: 4 };
+              c = { x: -4, y: 0, z: v }; d = { x: 4, y: 0, z: v };
+            } else {
+              a = { x: v, y: -4, z: 0 }; b = { x: v, y: 4, z: 0 };
+              c = { x: -4, y: v, z: 0 }; d = { x: 4, y: v, z: 0 };
+            }
+            const pa = projectOrtho(a, m, cx, cy, scale);
+            const pb = projectOrtho(b, m, cx, cy, scale);
+            const pc = projectOrtho(c, m, cx, cy, scale);
+            const pd = projectOrtho(d, m, cx, cy, scale);
+            ctx.moveTo(pa.sx, pa.sy); ctx.lineTo(pb.sx, pb.sy);
+            ctx.moveTo(pc.sx, pc.sy); ctx.lineTo(pd.sx, pd.sy);
+          }
+          ctx.stroke();
+
+          const axes = [
+            { name: "X", dir: [1, 0, 0], color: "#B91C1C" },
+            { name: "Y", dir: [0, 1, 0], color: "#1B5E20" },
+            { name: "Z", dir: [0, 0, 1], color: "#003366" }
+          ];
+
+          for (const ax of axes) {
+            const camZ = Math.abs(m[6] * ax.dir[0] + m[7] * ax.dir[1] + m[8] * ax.dir[2]);
+            const alpha = camZ > 0.96 ? 0 : camZ > 0.85 ? (0.96 - camZ) / 0.11 : 1;
+            if (alpha <= 0.02) continue;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const pNeg = projectOrtho(
+              { x: -4.5 * ax.dir[0], y: -4.5 * ax.dir[1], z: -4.5 * ax.dir[2] },
+              m, cx, cy, scale
+            );
+            const pPos = projectOrtho(
+              { x: 4.5 * ax.dir[0], y: 4.5 * ax.dir[1], z: 4.5 * ax.dir[2] },
+              m, cx, cy, scale
+            );
+
+            ctx.strokeStyle = ax.color;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pNeg.sx, pNeg.sy);
+            ctx.lineTo(pPos.sx, pPos.sy);
+            ctx.stroke();
+
+            drawArrowHead(ctx, pNeg.sx, pNeg.sy, pPos.sx, pPos.sy, 8, ax.color);
+
+            const dx = pPos.sx - pNeg.sx;
+            const dy = pPos.sy - pNeg.sy;
+            const dLen = Math.hypot(dx, dy) || 1;
+            const ux = dx / dLen, uy = dy / dLen;
+            const px = -uy, py = ux;
+
+            ctx.fillStyle = ax.color;
+            ctx.font = "700 13px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(ax.name, pPos.sx + ux * 15, pPos.sy + uy * 15);
+
+            ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.fillStyle = "#4B5563";
+            for (const tick of [-4, -2, 2, 4]) {
+              const pt = projectOrtho(
+                { x: tick * ax.dir[0], y: tick * ax.dir[1], z: tick * ax.dir[2] },
+                m, cx, cy, scale
+              );
+              ctx.strokeStyle = ax.color;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(pt.sx - px * 4, pt.sy - py * 4);
+              ctx.lineTo(pt.sx + px * 4, pt.sy + py * 4);
+              ctx.stroke();
+              ctx.fillText(String(tick), pt.sx + px * 13, pt.sy + py * 13);
+            }
+            ctx.restore();
+          }
+        }
+
+        // 2. 3D Parametric Curve (1440 segments, depth-shaded in 3D, crisp in flat snaps)
+        const pts = CURVE_SAMPLES[state.curveIdx];
+        if (isFlatSnap) {
+          ctx.strokeStyle = "#003366";
+          ctx.lineWidth = 2.3;
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i++) {
+            const pr = projectOrtho(pts[i], m, cx, cy, scale);
+            if (i === 0) ctx.moveTo(pr.sx, pr.sy);
+            else ctx.lineTo(pr.sx, pr.sy);
+          }
+          ctx.stroke();
+        } else {
+          const projected = new Array(pts.length);
+          for (let i = 0; i < pts.length; i++) {
+            projected[i] = projectOrtho(pts[i], m, cx, cy, scale);
+          }
+          ctx.lineCap = "round";
+          const step = 3;
+          for (let i = 0; i < projected.length - step; i += step) {
+            const a = projected[i];
+            const b = projected[i + step];
+            const depthNorm = Math.max(0, Math.min(1, ((a.cz + b.cz) * 0.5 + 4.5) / 9));
+            ctx.strokeStyle = "#003366";
+            ctx.globalAlpha = 0.32 + 0.68 * depthNorm;
+            ctx.lineWidth = 1.3 + 1.8 * depthNorm;
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // 3. Animated Tracer Particle & Velocity/Tangent Arrow
+        const curve = CURVES[state.curveIdx];
+        const { p, T } = computeParticleAndTangent(curve, state.t);
+        const pProj = projectOrtho(p, m, cx, cy, scale);
+        const tEnd = projectOrtho(
+          { x: p.x + T.x * 1.15, y: p.y + T.y * 1.15, z: p.z + T.z * 1.15 },
+          m, cx, cy, scale
+        );
+
+        ctx.strokeStyle = "#B91C1C";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(pProj.sx, pProj.sy);
+        ctx.lineTo(tEnd.sx, tEnd.sy);
+        ctx.stroke();
+        if (Math.hypot(tEnd.sx - pProj.sx, tEnd.sy - pProj.sy) > 4) {
+          drawArrowHead(ctx, pProj.sx, pProj.sy, tEnd.sx, tEnd.sy, 8, "#B91C1C");
+        }
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.arc(pProj.sx, pProj.sy, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#B91C1C";
+        ctx.beginPath();
+        ctx.arc(pProj.sx, pProj.sy, 5.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function renderMiniProjection(plane, canvas) {
+        const { width, height, dpr } = sizeHiDPICanvas(canvas);
+        const ctx = canvas.getContext("2d");
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, width, height);
+
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const scale = Math.min(width, height) / 9.6;
+
+        // Axes
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(6, cy); ctx.lineTo(width - 6, cy);
+        ctx.moveTo(cx, 6); ctx.lineTo(cx, height - 6);
+        ctx.stroke();
+
+        // Curve
+        const pts = CURVE_SAMPLES[state.curveIdx];
+        ctx.strokeStyle = "#003366";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 2) {
+          const { u, v } = mapPointToPlane(pts[i], plane);
+          const sx = cx + u * scale;
+          const sy = cy - v * scale;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // Synchronized tracer dot
+        const p = CURVES[state.curveIdx].eval(state.t);
+        const { u, v } = mapPointToPlane(p, plane);
+        ctx.fillStyle = "#B91C1C";
+        ctx.beginPath();
+        ctx.arc(cx + u * scale, cy - v * scale, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /* =======================================================================
+         7. CAMERA TRANSITIONS, AUTO-TOUR & UI UPDATES
+         ======================================================================= */
+      function updateViewUI() {
+        const labels = {
+          oblique: "Viewing: 3D Oblique",
+          xy: "Viewing: XY Top Plane",
+          yz: "Viewing: YZ Side Plane",
+          xz: "Viewing: XZ Side Plane",
+          custom: "Viewing: 3D Free Orbit"
+        };
+        statusBadge.textContent = labels[state.activeView] || "Viewing: 3D";
+
+        document.querySelectorAll("[data-view]").forEach((el) => {
+          el.setAttribute("aria-pressed", String(el.dataset.view === state.activeView));
+        });
+      }
+
+      function updateCurveUI() {
+        const curve = CURVES[state.curveIdx];
+        document.querySelectorAll(".curve-tab-btn").forEach((btn) => {
+          btn.setAttribute("aria-selected", String(Number(btn.dataset.curve) === state.curveIdx));
+        });
+        equationBanner.innerHTML = curve.equationHTML;
+        document.getElementById("miniLabelXY").textContent = curve.shapes.xy;
+        document.getElementById("miniLabelYZ").textContent = curve.shapes.yz;
+        document.getElementById("miniLabelXZ").textContent = curve.shapes.xz;
+
+        geoNotesCard.innerHTML = `
+          <h3>Geometric Notes — ${curve.title}</h3>
+          <ul class="geo-notes-list">
+            ${curve.notes.map((n) => `<li>${n}</li>`).join("")}
+          </ul>
+        `;
+      }
+
+      function snapToView(viewKey, duration = 800) {
+        const targetQ = CAMERA_PRESETS[viewKey];
+        if (!targetQ) return;
+        state.transition = {
+          startQ: { ...state.camQ },
+          endQ: { ...targetQ },
+          startTime: performance.now(),
+          duration
+        };
+        state.activeView = viewKey;
+        updateViewUI();
+      }
+
+      function stopTour() {
+        if (state.tourActive) {
+          state.tourActive = false;
+          btnAutoTour.setAttribute("aria-pressed", "false");
+          tourBtnText.textContent = "▶ Auto-Tour";
+        }
+      }
+
+      /* =======================================================================
+         8. EVENT LISTENERS
+         ======================================================================= */
+      // Section 1 Reveal Groupings Toggle
+      const btnReveal = document.getElementById("btnReveal");
+      const snapshotGrid = document.getElementById("snapshotGrid");
+      btnReveal.addEventListener("click", () => {
+        const active = btnReveal.getAttribute("aria-pressed") === "true";
+        const next = !active;
+        btnReveal.setAttribute("aria-pressed", String(next));
+        btnReveal.textContent = next ? "Hide Curve Groupings" : "Reveal Curve Groupings";
+        snapshotGrid.classList.toggle("reveal-active", next);
+      });
+
+      // Curve Selector Tabs
+      document.querySelectorAll(".curve-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.curveIdx = Number(btn.dataset.curve);
+          state.t = 0;
+          updateCurveUI();
+        });
+      });
+
+      // Direct View-Snap Buttons & Mini-Projection Cards
+      document.querySelectorAll("[data-view]").forEach((el) => {
+        el.addEventListener("click", () => {
+          stopTour();
+          snapToView(el.dataset.view);
+        });
+      });
+
+      // Auto-Tour Toggle
+      btnAutoTour.addEventListener("click", () => {
+        state.tourActive = !state.tourActive;
+        btnAutoTour.setAttribute("aria-pressed", String(state.tourActive));
+        tourBtnText.textContent = state.tourActive ? "Stop Auto-Tour" : "▶ Auto-Tour";
+
+        if (state.tourActive) {
+          state.tourIndex = 0;
+          const dur = 850;
+          snapToView(state.tourSequence[0], dur);
+          state.tourPauseUntil = performance.now() + dur + 2200;
+        }
+      });
+
+      // Play / Pause Particle
+      btnParticle.addEventListener("click", () => {
+        state.particlePlaying = !state.particlePlaying;
+        btnParticle.setAttribute("aria-pressed", String(state.particlePlaying));
+        btnParticle.textContent = state.particlePlaying ? "⏸ Pause Particle" : "▶ Play Particle";
+      });
+
+      // Particle Speed Slider
+      speedSlider.addEventListener("input", () => {
+        state.speed = Number(speedSlider.value);
+        speedReadout.textContent = `${state.speed.toFixed(1)}×`;
+      });
+
+      // Show Axes & Grid Checkbox
+      document.getElementById("chkAxesGrid").addEventListener("change", (e) => {
+        state.showAxesGrid = e.target.checked;
+      });
+
+      // Reset View Button
+      document.getElementById("btnResetView").addEventListener("click", () => {
+        stopTour();
+        state.zoom = 1.0;
+        snapToView("oblique");
+      });
+
+      // Pointer Drag-to-Orbit (Mouse & Touch)
+      stageWrapper.addEventListener("pointerdown", (e) => {
+        stopTour();
+        state.transition = null;
+        state.dragging = true;
+        state.lastX = e.clientX;
+        state.lastY = e.clientY;
+        stageWrapper.setPointerCapture(e.pointerId);
+      });
+
+      stageWrapper.addEventListener("pointermove", (e) => {
+        if (!state.dragging) return;
+        const dx = e.clientX - state.lastX;
+        const dy = e.clientY - state.lastY;
+        state.lastX = e.clientX;
+        state.lastY = e.clientY;
+
+        if (Math.abs(dx) + Math.abs(dy) > 0) {
+          const sens = 0.0075;
+          const qYaw = Q.fromAxisAngle(0, 1, 0, dx * sens);
+          const qPitch = Q.fromAxisAngle(1, 0, 0, dy * sens);
+          state.camQ = Q.normalize(Q.multiply(Q.multiply(qYaw, qPitch), state.camQ));
+          if (state.activeView !== "custom") {
+            state.activeView = "custom";
+            updateViewUI();
+          }
+        }
+      });
+
+      const endDrag = () => { state.dragging = false; };
+      stageWrapper.addEventListener("pointerup", endDrag);
+      stageWrapper.addEventListener("pointercancel", endDrag);
+
+      // Mouse Wheel Zoom
+      stageWrapper.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.08 : 0.92;
+        state.zoom = Math.max(0.55, Math.min(2.4, state.zoom * factor));
+      }, { passive: false });
+
+      // Redraw static snapshots on window resize
+      window.addEventListener("resize", renderAllStaticSnapshots);
+
+      /* =======================================================================
+         9. MAIN ANIMATION LOOP
+         ======================================================================= */
+      let lastTime = performance.now();
+
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Advance particle
+        if (state.particlePlaying) {
+          const curve = CURVES[state.curveIdx];
+          state.t = (state.t + dt * 0.85 * state.speed) % curve.tMax;
+        }
+
+        // Smooth Quaternion SLERP transition
+        if (state.transition) {
+          const elapsed = now - state.transition.startTime;
+          const u = Math.min(1, elapsed / state.transition.duration);
+          const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+          state.camQ = Q.slerp(state.transition.startQ, state.transition.endQ, ease);
+          if (u >= 1) {
+            state.camQ = { ...state.transition.endQ };
+            state.transition = null;
+          }
+        }
+
+        // Auto-Tour sequence: XY -> YZ -> XZ -> 3D Oblique (pausing ~2.2s on flat planes)
+        if (state.tourActive && !state.transition && now >= state.tourPauseUntil) {
+          state.tourIndex = (state.tourIndex + 1) % state.tourSequence.length;
+          const nextView = state.tourSequence[state.tourIndex];
+          const dur = 850;
+          snapToView(nextView, dur);
+          const pauseMs = nextView === "oblique" ? 1300 : 2200;
+          state.tourPauseUntil = now + dur + pauseMs;
+        }
+
+        // Render interactive 3D canvas & 3 synchronized 2D mini-projections
+        renderMain3D();
+        renderMiniProjection("xy", miniCanvases.xy);
+        renderMiniProjection("yz", miniCanvases.yz);
+        renderMiniProjection("xz", miniCanvases.xz);
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        buildStaticGrid();
+        renderAllStaticSnapshots();
+        updateCurveUI();
+        updateViewUI();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
